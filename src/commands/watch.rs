@@ -108,7 +108,6 @@ pub fn run(api: &HidApi, opts: WatchOptions) -> Result<()> {
             STD_OUTPUT_HANDLE,
         };
         unsafe {
-            // Clippy (windows): unnecessary cast (STD_OUTPUT_HANDLE already u32)
             let handle = GetStdHandle(STD_OUTPUT_HANDLE);
             let mut mode: u32 = 0;
             if GetConsoleMode(handle, &mut mode) != 0 {
