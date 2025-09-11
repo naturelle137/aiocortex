@@ -33,7 +33,8 @@ fn main() {
     let end = "<!-- COMMANDS:END -->";
     let readme_path = Path::new("README.md");
     let original = fs::read_to_string(readme_path).expect("read README");
-    let new_block = format!("{begin}\n{table}{end}");
+    // Add trailing newline after end marker for stable diffs / POSIX style
+    let new_block = format!("{begin}\n{table}{end}\n");
     let updated = if let (Some(bi), Some(ei)) = (original.find(begin), original.find(end)) {
         let after_end = ei + end.len();
         let before = &original[..bi];
@@ -41,7 +42,7 @@ fn main() {
         format!("{before}{new_block}{after}")
     } else {
         // Append if markers missing
-        format!("{original}\n\n## Command Reference (Auto‑Synced Summary)\n\n{new_block}\n")
+    format!("{original}\n\n## Command Reference (Auto‑Synced Summary)\n\n{new_block}")
     };
     if updated != original { fs::write(readme_path, updated).expect("write README"); eprintln!("README command table updated"); } else { eprintln!("README command table already up-to-date"); }
 }
