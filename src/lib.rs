@@ -56,25 +56,25 @@
 // SPDX-License-Identifier: MIT
 // Licensed under the MIT License; see the LICENSE file in the project root for details.
 
-/// Runtime version string construction utilities.
-pub mod version;
 /// CLI argument parsing (re-exported for the binary only; subject to change).
 pub mod cli;
 /// Low-level HID protocol constants & framing helpers.
 pub mod protocol;
 /// Utility helpers (logging / parsing).
 pub mod util;
+/// Runtime version string construction utilities.
+pub mod version;
 pub mod commands {
-	pub mod list;
-	pub mod status;
-	pub mod fixed_speed;
-	pub mod curve;
-	pub mod watch;
-	pub mod monitor;
-	pub mod scan;
-	pub mod probe;
-	pub mod send;
-	pub mod descriptor;
+    pub mod curve;
+    pub mod descriptor;
+    pub mod fixed_speed;
+    pub mod list;
+    pub mod monitor;
+    pub mod probe;
+    pub mod scan;
+    pub mod send;
+    pub mod status;
+    pub mod watch;
 }
 
 pub use version::version_string;

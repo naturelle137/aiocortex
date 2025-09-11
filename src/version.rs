@@ -20,15 +20,29 @@ fn sanitize_fragment(s: &str) -> String {
     // Allowed in semver pre-release: ASCII alphanumerics and hyphen.
     let mut out = String::with_capacity(s.len());
     for ch in s.chars() {
-        if ch.is_ascii_alphanumeric() || ch == '-' { out.push(ch); } else { out.push('-'); }
+        if ch.is_ascii_alphanumeric() || ch == '-' {
+            out.push(ch);
+        } else {
+            out.push('-');
+        }
     }
     // Collapse consecutive hyphens (cosmetic) and trim.
-    let collapsed = out.split('-').filter(|seg| !seg.is_empty()).collect::<Vec<_>>().join("-");
-    if collapsed.is_empty() { "dev".to_string() } else { collapsed }
+    let collapsed = out
+        .split('-')
+        .filter(|seg| !seg.is_empty())
+        .collect::<Vec<_>>()
+        .join("-");
+    if collapsed.is_empty() {
+        "dev".to_string()
+    } else {
+        collapsed
+    }
 }
 
 /// Take the leading 8 characters of a commit SHA (or the entire string if shorter).
-fn short_sha(full: &str) -> &str { full.get(0..8).unwrap_or(full) }
+fn short_sha(full: &str) -> &str {
+    full.get(0..8).unwrap_or(full)
+}
 
 static RUNTIME_VERSION: Lazy<String> = Lazy::new(|| {
     let ref_type = std::env::var("GITHUB_REF_TYPE").ok(); // "branch" | "tag" | (maybe empty)
@@ -40,13 +54,20 @@ static RUNTIME_VERSION: Lazy<String> = Lazy::new(|| {
         (Some("branch"), Some(branch)) => {
             let base = option_env!("CARGO_PKG_VERSION").unwrap_or("0.0.0");
             let branch_clean = sanitize_fragment(branch);
-            if let Some(sha) = full_sha.as_deref() { format!("{base}-{branch_clean}.{}", short_sha(sha)) } else { format!("{base}-{branch_clean}") }
+            if let Some(sha) = full_sha.as_deref() {
+                format!("{base}-{branch_clean}.{}", short_sha(sha))
+            } else {
+                format!("{base}-{branch_clean}")
+            }
         }
-        _ => option_env!("VERGEN_GIT_DESCRIBE").map(|s| s.to_string())
+        _ => option_env!("VERGEN_GIT_DESCRIBE")
+            .map(|s| s.to_string())
             .or_else(|| option_env!("CARGO_PKG_VERSION").map(|s| s.to_string()))
             .unwrap_or_else(|| "0.0.0".to_string()),
     }
 });
 
 /// Get the resolved runtime version string (cached on first access).
-pub fn version_string() -> &'static str { &RUNTIME_VERSION }
+pub fn version_string() -> &'static str {
+    &RUNTIME_VERSION
+}

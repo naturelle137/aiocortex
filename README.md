@@ -187,5 +187,4 @@ MIT © 2025
 | `status` | Query device using Commander Core protocol (wake, gather status, sleep) | --product-id, --interface |
 | `watch` | Continuously poll speeds and temperatures | --product-id, --interface, --interval-ms, --max-seconds, --csv, --mock, --force-inline |
 <!-- COMMANDS:END -->
-
 > Source‑of‑truth details live in the Rust doc comments (`cargo doc --open`). The `gen-table` helper rewrites this block.
