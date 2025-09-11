@@ -33,16 +33,24 @@ fn main() {
     let end = "<!-- COMMANDS:END -->";
     let readme_path = Path::new("README.md");
     let original = fs::read_to_string(readme_path).expect("read README");
-    // Add trailing newline after end marker for stable diffs / POSIX style
-    let new_block = format!("{begin}\n{table}{end}\n");
+    // Block without forced extra trailing newline to avoid duplicate blank lines when followed by existing newline
+    let new_block = format!("{begin}\n{table}{end}");
     let updated = if let (Some(bi), Some(ei)) = (original.find(begin), original.find(end)) {
         let after_end = ei + end.len();
         let before = &original[..bi];
         let after = &original[after_end..];
-        format!("{before}{new_block}{after}")
+        // Normalize: ensure at most one blank line immediately after the block; also normalize CRLF -> LF
+        let mut combined = format!("{before}{new_block}{after}");
+        if let Some(pos) = combined.find(end) {
+            let tail = &combined[pos + end.len()..];
+            let mut rest = tail.replace("\r\n", "\n");
+            while rest.starts_with("\n\n") { rest = rest[1..].to_string(); }
+            combined = format!("{}{}", &combined[..pos + end.len()], rest);
+        }
+        combined
     } else {
         // Append if markers missing
-    format!("{original}\n\n## Command Reference (Auto‑Synced Summary)\n\n{new_block}")
+        format!("{original}\n\n## Command Reference (Auto‑Synced Summary)\n\n{new_block}")
     };
     if updated != original { fs::write(readme_path, updated).expect("write README"); eprintln!("README command table updated"); } else { eprintln!("README command table already up-to-date"); }
 }
