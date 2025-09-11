@@ -1,5 +1,8 @@
 name: Release
 
+permissions:
+  contents: write # needed to create/update GitHub releases
+
 on:
   push:
     tags:
@@ -7,7 +10,26 @@ on:
       - 'release-*'
 
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract version from Cargo.toml
+        id: getver
+        run: |
+          ver=$(grep '^version = ' Cargo.toml | head -1 | cut -d '"' -f2)
+          echo "cargo_version=$ver" >> $GITHUB_OUTPUT
+      - name: Ensure tag matches Cargo.toml version
+        run: |
+          tag=${GITHUB_REF##*/}
+          ver=$(grep '^version = ' Cargo.toml | head -1 | cut -d '"' -f2)
+          if [ "$tag" != "v$ver" ]; then
+            echo "Tag $tag does not match Cargo.toml version v$ver" >&2
+            exit 1
+          fi
+
   build-release-linux:
+    needs: validate
     runs-on: ubuntu-latest
     env:
       CARGO_TERM_COLOR: always
@@ -27,6 +49,7 @@ jobs:
           if-no-files-found: error
 
   build-release-windows-gnu:
+    needs: validate
     runs-on: ubuntu-latest
     env:
       CARGO_TERM_COLOR: always
@@ -64,5 +87,6 @@ jobs:
             artifacts/**/aiocortex.exe
           draft: false
           prerelease: ${{ contains(github.ref, '-rc') || contains(github.ref, '-beta') || contains(github.ref, '-alpha') }}
+          make_latest: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
