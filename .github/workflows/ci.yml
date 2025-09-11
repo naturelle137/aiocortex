@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, dev ]
+  pull_request:
+    branches: [ main, dev ]
+
+jobs:
+  build-test:
+    name: Build/Test/Docs (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Linux deps
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libudev-dev
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
+
+      - name: Generate command table
+        run: cargo run --bin gen_table --locked
+
+      - name: Check README sync
+        run: git diff --exit-code -- README.md || (echo "README command table out of date" && exit 1)
+
+      - name: Build (debug)
+        run: cargo build --locked
+
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: rustfmt check
+        run: cargo fmt -- --check
+
+      - name: Tests
+        run: cargo test --locked --all-targets --verbose
+
+      - name: Docs
+        run: cargo doc --no-deps --locked
+
+      - name: Upload binary artifact (Linux only)
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: aiocortex-${{ runner.os }}-x86_64
+          path: target/debug/aiocortex
+          if-no-files-found: error
+
+  cross-windows-gnu:
+    name: Cross Windows GNU build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install deps
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libudev-dev mingw-w64
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+      - name: Build
+        run: cargo build --locked --release --target x86_64-pc-windows-gnu
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aiocortex-windows-gnu
+          path: target/x86_64-pc-windows-gnu/release/aiocortex.exe
