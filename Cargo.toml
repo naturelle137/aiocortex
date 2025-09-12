@@ -1,3 +1,7 @@
+[workspace]
+members = ["coverage_gate"]
+resolver = "2"
+
 [package]
 name = "aiocortex"
 version = "0.1.0-alpha"
