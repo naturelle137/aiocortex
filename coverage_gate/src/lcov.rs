@@ -115,3 +115,37 @@ pub fn parse_lcov<P: AsRef<Path>>(p: P) -> Result<Report> {
     }
     Ok(report)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use tempfile::NamedTempFile;
+
+    #[test]
+    fn parse_single_file_counts_lines_and_branches() {
+        let mut tmp = NamedTempFile::new().unwrap();
+        writeln!(
+            tmp,
+            "SF:/src/example.rs\nDA:1,1\nDA:2,0\nBRDA:1,0,0,1\nBRDA:1,0,1,0\nend_of_record\n"
+        )
+        .unwrap();
+        let report = parse_lcov(tmp.path()).unwrap();
+        assert_eq!(report.files.len(), 1);
+        let f = &report.files[0];
+        assert_eq!(f.lines_found, 2);
+        assert_eq!(f.lines_hit, 1);
+        assert_eq!(f.branches_found, 2);
+        assert_eq!(f.branches_hit, 1);
+        assert!((f.line_pct() - 50.0).abs() < 0.001);
+        assert!((f.branch_pct() - 50.0).abs() < 0.001);
+    }
+
+    #[test]
+    fn parse_requires_at_least_one_record() {
+        let mut tmp = NamedTempFile::new().unwrap();
+        writeln!(tmp, "DA:1,1\n").unwrap();
+        let err = parse_lcov(tmp.path()).unwrap_err();
+        assert!(err.to_string().contains("No file coverage"));
+    }
+}

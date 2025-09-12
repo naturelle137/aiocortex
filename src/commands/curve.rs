@@ -172,3 +172,54 @@ pub fn run(
     println!("Curve applied ({} points).", points.len());
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::parse_curve_points;
+
+    #[test]
+    fn curve_valid_min_two() {
+        let pts = parse_curve_points("20:10 30:50").unwrap();
+        assert_eq!(pts, vec![(20, 10), (30, 50)]);
+    }
+
+    #[test]
+    fn curve_valid_max_seven() {
+        let spec = "10:0 20:10 30:20 40:30 50:40 60:50 70:60";
+        let pts = parse_curve_points(spec).unwrap();
+        assert_eq!(pts.len(), 7);
+    }
+
+    #[test]
+    fn curve_reject_too_few() {
+        assert!(parse_curve_points("10:0").is_err());
+    }
+
+    #[test]
+    fn curve_reject_too_many() {
+        let spec = "10:0 20:10 30:20 40:30 50:40 60:50 70:60 80:70";
+        assert!(parse_curve_points(spec).is_err());
+    }
+
+    #[test]
+    fn curve_reject_non_ascending() {
+        assert!(parse_curve_points("10:0 10:5").is_err());
+        assert!(parse_curve_points("20:0 10:5").is_err());
+    }
+
+    #[test]
+    fn curve_reject_temp_high() {
+        assert!(parse_curve_points("130:10 140:20").is_err());
+    }
+
+    #[test]
+    fn curve_reject_duty_high() {
+        assert!(parse_curve_points("10:101 20:100").is_err());
+    }
+
+    #[test]
+    fn curve_reject_missing_parts() {
+        assert!(parse_curve_points("10:").is_err());
+        assert!(parse_curve_points(":10").is_err());
+    }
+}

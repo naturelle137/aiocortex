@@ -71,3 +71,36 @@ static RUNTIME_VERSION: Lazy<String> = Lazy::new(|| {
 pub fn version_string() -> &'static str {
     &RUNTIME_VERSION
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{sanitize_fragment, short_sha, version_string};
+
+    #[test]
+    fn version_non_empty() {
+        assert!(!version_string().is_empty());
+    }
+
+    #[test]
+    fn sanitize_allows_alnum_and_hyphen() {
+        assert_eq!(sanitize_fragment("abc-123Z"), "abc-123Z");
+    }
+
+    #[test]
+    fn sanitize_replaces_disallowed_and_collapses() {
+        // spaces, slash, underscore become hyphens then collapse
+        assert_eq!(sanitize_fragment("feat/new  branch__x"), "feat-new-branch-x");
+    }
+
+    #[test]
+    fn sanitize_empty_becomes_dev() {
+        assert_eq!(sanitize_fragment(""), "dev");
+        assert_eq!(sanitize_fragment("///"), "dev");
+    }
+
+    #[test]
+    fn short_sha_truncates_to_8() {
+        assert_eq!(short_sha("1234567890abcdef"), "12345678");
+        assert_eq!(short_sha("12345"), "12345");
+    }
+}

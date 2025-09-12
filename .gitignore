@@ -6,3 +6,4 @@
 *.log
 /external
 /scripts
+lcov.info

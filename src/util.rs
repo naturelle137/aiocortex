@@ -33,3 +33,30 @@ pub fn parse_hex_bytes(s: &str) -> Result<Vec<u8>> {
     }
     Ok(v)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_hex_pid_basic() {
+        assert_eq!(parse_hex_pid("1b1c").unwrap(), 0x1b1c);
+        assert_eq!(parse_hex_pid("0x1B1C").unwrap(), 0x1b1c);
+    }
+
+    #[test]
+    fn parse_hex_pid_error() {
+        assert!(parse_hex_pid("zzzz").is_err());
+    }
+
+    #[test]
+    fn parse_hex_bytes_mixed() {
+        let v = parse_hex_bytes("01, 02 0A 0x0b").unwrap();
+        assert_eq!(v, vec![0x01, 0x02, 0x0A, 0x0B]);
+    }
+
+    #[test]
+    fn parse_hex_bytes_error() {
+        assert!(parse_hex_bytes("01 gg").is_err());
+    }
+}
