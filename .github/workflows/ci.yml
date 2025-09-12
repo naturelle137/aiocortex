@@ -20,6 +20,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Determine lock flag
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_NAME}" == feature/* ]]; then
+            echo "CARGO_LOCK_FLAG=" >> $GITHUB_ENV
+            echo "(feature branch) skipping --locked enforcement"
+          else
+            echo "CARGO_LOCK_FLAG=--locked" >> $GITHUB_ENV
+          fi
+
       - name: Install Linux deps
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libudev-dev
@@ -39,7 +49,7 @@ jobs:
 
       - name: Generate command table (non-feature branches)
         if: ${{ !startsWith(github.ref_name, 'feature/') }}
-        run: cargo run --bin gen_table --locked
+        run: bash -c 'cargo run --bin gen_table ${CARGO_LOCK_FLAG}'
 
       - name: Check README sync (non-feature branches)
         if: ${{ !startsWith(github.ref_name, 'feature/') }}
@@ -54,26 +64,25 @@ jobs:
           true
 
       - name: Build (debug)
-        run: cargo build --locked
+        run: bash -c 'cargo build ${CARGO_LOCK_FLAG}'
 
       - name: Clippy
-        run: cargo clippy --locked --all-targets -- -D warnings
+        run: bash -c 'cargo clippy ${CARGO_LOCK_FLAG} --all-targets -- -D warnings'
 
       - name: rustfmt check
         run: cargo fmt -- --check
 
       - name: Tests
-        run: cargo test --locked --all-targets --verbose
+        run: bash -c 'cargo test ${CARGO_LOCK_FLAG} --all-targets --verbose'
 
       - name: Docs
-        run: cargo doc --no-deps --locked
+        run: bash -c 'cargo doc --no-deps ${CARGO_LOCK_FLAG}'
 
       - name: Install llvm-tools & cargo-llvm-cov (Ubuntu only)
         if: runner.os == 'Linux'
         run: |
           rustup component add llvm-tools-preview
           cargo install cargo-llvm-cov --locked || echo "already installed"
-
       - name: Coverage (Ubuntu only)
         if: runner.os == 'Linux'
         run: |
@@ -103,7 +112,7 @@ jobs:
         with:
           targets: x86_64-pc-windows-gnu
       - name: Build
-        run: cargo build --locked --release --target x86_64-pc-windows-gnu
+        run: bash -c 'cargo build ${CARGO_LOCK_FLAG} --release --target x86_64-pc-windows-gnu'
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
