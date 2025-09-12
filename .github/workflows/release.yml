@@ -41,6 +41,16 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
       - name: Build
         run: cargo build --locked --release
+      - name: Install llvm-tools & cargo-llvm-cov
+        run: |
+          rustup component add llvm-tools-preview
+          cargo install cargo-llvm-cov --locked || echo "already installed"
+      - name: Coverage (with doctests)
+        run: |
+          cargo llvm-cov --workspace --doctests --lcov --output-path lcov.info
+      - name: Coverage Gate
+        run: |
+          cargo run -q -p coverage_gate -- --lcov lcov.info --branch "${GITHUB_REF_NAME}" --verbose
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
@@ -63,6 +73,8 @@ jobs:
           targets: x86_64-pc-windows-gnu
       - name: Build (Windows GNU)
         run: cargo build --locked --release --target x86_64-pc-windows-gnu
+      - name: (Skip) Coverage placeholder
+        run: echo "Coverage already computed on linux job"
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:

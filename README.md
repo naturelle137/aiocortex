@@ -171,6 +171,37 @@ PRs with protocol findings, decoding tables, or additional safety checks are wel
 ## License
 MIT © 2025
 
+## Coverage & Quality Gates
+
+The project enforces branch / release specific coverage thresholds using a custom `coverage_gate` crate over `cargo llvm-cov` (LCOV format):
+
+| Context | Line Cov (>=) | Branch Cov (>=) | Additional Rules |
+|---------|---------------|-----------------|------------------|
+| feature/* (new files) | 60% | 40% | Each newly added Rust module must individually meet thresholds |
+| feature/* (changed files) | 60% | 40% | Each changed module must meet thresholds (best-effort detection) |
+| dev | 70% | 60% | >=80% core modules at >=70% line |
+| release/* | 85% | 70% | All productive modules included in coverage |
+| main | 90% | 80% | All productive modules included |
+| tag (v*) / GitHub Release | 95% | 85% | Doctests included; all modules covered |
+
+Core / productive module lists are currently derived via explicit arguments (future: automatic classification). Feature branch new / changed modules are inferred via `git diff --name-status origin/main` unless overridden.
+
+Local reproduction (Linux):
+```
+rustup component add llvm-tools-preview
+cargo install cargo-llvm-cov --locked
+cargo llvm-cov --workspace --lcov --output-path lcov.info
+cargo run -q -p coverage_gate -- --lcov lcov.info --branch $(git rev-parse --abbrev-ref HEAD) --verbose
+```
+
+For a release (includes doctests):
+```
+cargo llvm-cov --workspace --doctests --lcov --output-path lcov.info
+cargo run -q -p coverage_gate -- --lcov lcov.info --branch main --verbose
+```
+
+The gate fails the CI job with a clear summary on threshold violations.
+
 ## Command Reference (Auto‑Synced Summary)
 
 <!-- COMMANDS:BEGIN -->
