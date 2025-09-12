@@ -57,6 +57,7 @@ jobs:
 
       - name: Add feature branch README note (feature branches only)
         if: ${{ startsWith(github.ref_name, 'feature/') }}
+        shell: bash
         run: |
           if ! grep -q "Feature branch build" README.md; then
             printf '\n> _Feature branch build: command table sync skipped._\n' >> README.md
