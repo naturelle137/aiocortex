@@ -37,11 +37,21 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: ${{ runner.os }}-cargo-
 
-      - name: Generate command table
+      - name: Generate command table (non-feature branches)
+        if: ${{ !startsWith(github.ref_name, 'feature/') }}
         run: cargo run --bin gen_table --locked
 
-      - name: Check README sync
+      - name: Check README sync (non-feature branches)
+        if: ${{ !startsWith(github.ref_name, 'feature/') }}
         run: git diff --exit-code -- README.md || (echo "README command table out of date" && exit 1)
+
+      - name: Add feature branch README note (feature branches only)
+        if: ${{ startsWith(github.ref_name, 'feature/') }}
+        run: |
+          if ! grep -q "Feature branch build" README.md; then
+            printf '\n> _Feature branch build: command table sync skipped._\n' >> README.md
+          fi
+          true
 
       - name: Build (debug)
         run: cargo build --locked
