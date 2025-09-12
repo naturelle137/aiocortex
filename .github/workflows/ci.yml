@@ -12,12 +12,12 @@ concurrency:
 
 jobs:
   build-test:
-    name: Fast Lint/Test/Coverage (${{ matrix.os }})
+    name: Fast Lint/Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest]
     env:
       CARGO_TERM_COLOR: always
     steps:
@@ -35,7 +35,6 @@ jobs:
           fi
 
       - name: Install Linux deps
-        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libudev-dev
 
       - name: Set up Rust
@@ -46,6 +45,14 @@ jobs:
         with:
           workspaces: |
             . -> target
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' || startsWith(github.ref_name,'release/') }}
+
+      - name: Configure sccache
+        run: |
+          cargo install sccache --locked || echo "sccache already installed"
+          echo "RUSTC_WRAPPER=$(which sccache)" >> $GITHUB_ENV
+          echo "SCCACHE_GHA_ENABLED=true" >> $GITHUB_ENV
+          echo "SCCACHE_CACHE_SIZE=1G" >> $GITHUB_ENV
 
       - name: Generate command table (non-feature branches)
         if: ${{ !startsWith(github.ref_name, 'feature/') }}
@@ -80,49 +87,88 @@ jobs:
       - name: Cargo check (fast fail)
         run: bash -c 'cargo check ${CARGO_LOCK_FLAG} --all-targets'
 
-      - name: Tests
-        run: bash -c 'cargo test ${CARGO_LOCK_FLAG} --all-targets --verbose'
+      - name: Install nextest
+        run: cargo install cargo-nextest --locked || echo "nextest already installed"
+
+      - name: Tests (nextest)
+        run: bash -c 'cargo nextest run ${CARGO_LOCK_FLAG} --all-targets --failure-output=immediate-final'
 
       - name: Docs (non-feature branches)
         if: ${{ !startsWith(github.ref_name, 'feature/') }}
         run: bash -c 'cargo doc --no-deps ${CARGO_LOCK_FLAG}'
 
-      - name: Install llvm-tools & cargo-llvm-cov (Ubuntu only)
-        if: runner.os == 'Linux'
+      - name: Build artifact (non-feature)
+        if: ${{ !startsWith(github.ref_name,'feature/') }}
+        run: bash -c 'cargo build ${CARGO_LOCK_FLAG} --release'
+
+      - name: Upload binary artifact (non-feature)
+        if: ${{ !startsWith(github.ref_name,'feature/') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: aiocortex-${{ github.ref_name }}-linux-x86_64
+          path: target/release/aiocortex
+          if-no-files-found: error
+
+  coverage:
+    name: Coverage & Gate
+    needs: build-test
+    runs-on: ubuntu-latest
+    if: ${{ !cancelled() }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+      - name: Install llvm-tools & cargo-llvm-cov
         run: |
           rustup component add llvm-tools-preview
           cargo install cargo-llvm-cov --locked || echo "already installed"
-      - name: Coverage (Ubuntu only)
-        if: runner.os == 'Linux'
+      - name: Generate coverage
         run: |
           cargo llvm-cov --workspace --lcov --output-path lcov.info
-
-      - name: Coverage Gate (Ubuntu only)
-        if: runner.os == 'Linux'
+      - name: Coverage Gate
+        id: gate
         run: |
           set -e
           OUTPUT=$(cargo run -q -p coverage_gate -- --lcov lcov.info --branch "${GITHUB_REF_NAME}" --verbose 2>&1) || FAILED=$?
           echo "$OUTPUT"
           printf "\n### Coverage Gate Report (branch: ${GITHUB_REF_NAME})\n\n" >> $GITHUB_STEP_SUMMARY
-          echo '\n```' >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
           echo "$OUTPUT" >> $GITHUB_STEP_SUMMARY
-            echo '\n```' >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          # expose for PR comment
+          echo "report<<EOF" >> $GITHUB_OUTPUT
+          echo "$OUTPUT" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
           if [ -n "$FAILED" ]; then
             echo "Coverage gate failed" >&2
             exit $FAILED
           fi
-
-      - name: Upload binary artifact (Linux only)
-        if: runner.os == 'Linux'
-        uses: actions/upload-artifact@v4
+      - name: Comment coverage on PR
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: marocchino/sticky-pull-request-comment@v2
         with:
-          name: aiocortex-${{ runner.os }}-x86_64
-          path: target/debug/aiocortex
-          if-no-files-found: error
+          header: coverage-gate
+          message: |
+            ### Coverage Gate
+            Branch: `${{ github.head_ref || github.ref_name }}`
+            ```
+            ${{ steps.gate.outputs.report }}
+            ```
 
   cross-windows-gnu:
     name: Cross Windows GNU build
     runs-on: ubuntu-latest
+    if: >-
+      ${{ github.event_name == 'push' && !startsWith(github.ref_name,'feature/') ||
+          (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'needs-windows')) }}
     steps:
       - uses: actions/checkout@v4
       - name: Install deps
