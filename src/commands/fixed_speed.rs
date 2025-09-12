@@ -94,11 +94,7 @@ fn apply_fixed_speed<O: HwOps>(ops: &O, channel: u8, duty: u16) -> Result<()> {
         }
         modes[channel as usize + 1] = 0x00;
         debug!("writing modes slice: {:02X?}", modes);
-        ops.write_data(
-            CC_MODE_HW_SPEED_MODE,
-            CC_DATA_TYPE_HW_SPEED_MODE,
-            &modes,
-        )?;
+        ops.write_data(CC_MODE_HW_SPEED_MODE, CC_DATA_TYPE_HW_SPEED_MODE, &modes)?;
     }
     let mut fixed = match ops.read_data(CC_MODE_HW_FIXED_PERCENT, CC_DATA_TYPE_HW_FIXED_PERCENT) {
         Ok(v) => v,
@@ -175,7 +171,9 @@ mod tests {
     }
 
     impl HwOps for FakeOps {
-        fn send_command(&self, _cmd: &[u8], _data: &[u8]) -> Result<Vec<u8>> { Ok(vec![]) }
+        fn send_command(&self, _cmd: &[u8], _data: &[u8]) -> Result<Vec<u8>> {
+            Ok(vec![])
+        }
         fn read_data(&self, mode: &[u8], _data_type: &[u8]) -> Result<Vec<u8>> {
             if mode == CC_MODE_HW_SPEED_MODE {
                 return Ok(vec![7, 1, 2, 3, 4, 5, 6, 7]);
@@ -232,19 +230,19 @@ mod tests {
 
     #[test]
     fn apply_fixed_speed_updates_tables() {
-    let fake = FakeOps::default();
+        let fake = FakeOps::default();
         // create speeds vector with room for channel 2 rpm (index offset = 1 + 2*2 =5, need bytes up to 6)
         let mut speeds = vec![7u8; 1 + 2 * 2 + 2];
         let rpm = 1234u16.to_le_bytes();
         let off = 1 + 2 * 2; // channel 2
         speeds[off] = rpm[0];
         speeds[off + 1] = rpm[1];
-    *fake.speeds_return.borrow_mut() = speeds;
+        *fake.speeds_return.borrow_mut() = speeds;
         apply_fixed_speed(&fake, 2, 55).unwrap();
-    let modes = fake.modes_written.borrow().clone().expect("modes write");
+        let modes = fake.modes_written.borrow().clone().expect("modes write");
         assert_eq!(modes[0], 7);
         assert_eq!(modes[3], 0x00); // channel 2 set to fixed mode
-    let fixed = fake.fixed_written.borrow().clone().expect("fixed write");
+        let fixed = fake.fixed_written.borrow().clone().expect("fixed write");
         // first byte count, then pairs
         assert_eq!(fixed[0], 7);
         let idx = 2 * 2 + 1; // little endian duty position

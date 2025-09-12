@@ -89,7 +89,10 @@ mod tests {
     #[test]
     fn sanitize_replaces_disallowed_and_collapses() {
         // spaces, slash, underscore become hyphens then collapse
-        assert_eq!(sanitize_fragment("feat/new  branch__x"), "feat-new-branch-x");
+        assert_eq!(
+            sanitize_fragment("feat/new  branch__x"),
+            "feat-new-branch-x"
+        );
     }
 
     #[test]
