@@ -71,33 +71,29 @@ pub fn parse_lcov<P: AsRef<Path>>(p: P) -> Result<Report> {
     let mut report = Report::default();
     let mut cur: Option<FileCoverage> = None;
     for line in txt.lines() {
-        if line.starts_with("SF:") {
+        if let Some(rest) = line.strip_prefix("SF:") {
             if let Some(fc) = cur.take() {
                 report.files.push(fc);
             }
             cur = Some(FileCoverage {
-                path: line[3..].to_string(),
+                path: rest.to_string(),
                 ..Default::default()
             });
-        } else if line.starts_with("DA:") {
+        } else if let Some(rest) = line.strip_prefix("DA:") {
             if let Some(fc) = cur.as_mut() {
                 fc.lines_found += 1;
-                let parts: Vec<_> = line[3..].split(',').collect();
-                if parts.len() == 2 {
-                    if parts[1] != "0" {
-                        fc.lines_hit += 1;
-                    }
+                let parts: Vec<_> = rest.split(',').collect();
+                if parts.len() == 2 && parts[1] != "0" {
+                    fc.lines_hit += 1;
                 }
             }
-        } else if line.starts_with("BRDA:") {
+        } else if let Some(rest) = line.strip_prefix("BRDA:") {
             if let Some(fc) = cur.as_mut() {
                 fc.branches_found += 1;
                 if !line.ends_with(",-") {
-                    let parts: Vec<_> = line[5..].split(',').collect();
-                    if parts.len() == 4 {
-                        if parts[3] != "0" {
-                            fc.branches_hit += 1;
-                        }
+                    let parts: Vec<_> = rest.split(',').collect();
+                    if parts.len() == 4 && parts[3] != "0" {
+                        fc.branches_hit += 1;
                     }
                 }
             }
