@@ -47,13 +47,6 @@ jobs:
             . -> target
           save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' || startsWith(github.ref_name,'release/') }}
 
-      - name: Configure sccache
-        run: |
-          cargo install sccache --locked || echo "sccache already installed"
-          echo "RUSTC_WRAPPER=$(which sccache)" >> $GITHUB_ENV
-          echo "SCCACHE_GHA_ENABLED=true" >> $GITHUB_ENV
-          echo "SCCACHE_CACHE_SIZE=1G" >> $GITHUB_ENV
-
       - name: Generate command table (non-feature branches)
         if: ${{ !startsWith(github.ref_name, 'feature/') }}
         run: bash -c 'cargo run --bin gen_table ${CARGO_LOCK_FLAG}'
@@ -119,6 +112,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Determine lock flag
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_NAME}" == feature/* ]]; then
+            echo "CARGO_LOCK_FLAG=" >> $GITHUB_ENV
+          else
+            echo "CARGO_LOCK_FLAG=--locked" >> $GITHUB_ENV
+          fi
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
       - name: Rust cache
@@ -126,13 +127,15 @@ jobs:
         with:
           workspaces: |
             . -> target
+      - name: Install system deps
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libudev-dev
       - name: Install llvm-tools & cargo-llvm-cov
         run: |
           rustup component add llvm-tools-preview
           cargo install cargo-llvm-cov --locked || echo "already installed"
       - name: Generate coverage
         run: |
-          cargo llvm-cov --workspace --lcov --output-path lcov.info
+          cargo llvm-cov ${CARGO_LOCK_FLAG} --workspace --lcov --output-path lcov.info
       - name: Coverage Gate
         id: gate
         run: |
