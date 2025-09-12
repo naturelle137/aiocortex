@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [ main, dev ]
+    branches: [ main, dev, feature/**, release/** ]
   pull_request:
-    branches: [ main, dev ]
+    branches: [ main, dev, feature/**, release/** ]
 
 jobs:
   build-test:
@@ -57,6 +57,22 @@ jobs:
 
       - name: Docs
         run: cargo doc --no-deps --locked
+
+      - name: Install llvm-tools & cargo-llvm-cov (Ubuntu only)
+        if: runner.os == 'Linux'
+        run: |
+          rustup component add llvm-tools-preview
+          cargo install cargo-llvm-cov --locked || echo "already installed"
+
+      - name: Coverage (Ubuntu only)
+        if: runner.os == 'Linux'
+        run: |
+          cargo llvm-cov --workspace --lcov --output-path lcov.info
+
+      - name: Coverage Gate (Ubuntu only)
+        if: runner.os == 'Linux'
+        run: |
+          cargo run -q -p coverage_gate -- --lcov lcov.info --branch "${GITHUB_REF_NAME}" --verbose
 
       - name: Upload binary artifact (Linux only)
         if: runner.os == 'Linux'
