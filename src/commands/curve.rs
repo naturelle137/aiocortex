@@ -195,10 +195,7 @@ fn apply_curve<O: CurveOps>(ops: &O, channel: u8, sensor: u8, points: &[(u16, u1
 #[cfg(test)]
 mod tests {
     use super::{apply_curve, parse_curve_points, CurveOps};
-    use crate::protocol::{
-        CC_MODE_GET_SPEEDS, CC_MODE_HW_CURVE_PERCENT, CC_MODE_HW_FIXED_PERCENT,
-        CC_MODE_HW_SPEED_MODE,
-    };
+    use crate::protocol::{CC_MODE_HW_CURVE_PERCENT, CC_MODE_HW_SPEED_MODE};
     use anyhow::Result;
     use std::cell::RefCell;
 
