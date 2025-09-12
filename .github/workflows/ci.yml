@@ -6,9 +6,13 @@ on:
   pull_request:
     branches: [ main, dev, feature/**, release/** ]
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-test:
-    name: Build/Test/Docs (${{ matrix.os }})
+    name: Fast Lint/Test/Coverage (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -37,15 +41,11 @@ jobs:
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Cache cargo registry
-        uses: actions/cache@v4
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-cargo-
+          workspaces: |
+            . -> target
 
       - name: Generate command table (non-feature branches)
         if: ${{ !startsWith(github.ref_name, 'feature/') }}
@@ -71,19 +71,20 @@ jobs:
           fi
           true
 
-      - name: Build (debug)
-        run: bash -c 'cargo build ${CARGO_LOCK_FLAG}'
+      - name: rustfmt check
+        run: cargo fmt -- --check
 
       - name: Clippy
         run: bash -c 'cargo clippy ${CARGO_LOCK_FLAG} --all-targets -- -D warnings'
 
-      - name: rustfmt check
-        run: cargo fmt -- --check
+      - name: Cargo check (fast fail)
+        run: bash -c 'cargo check ${CARGO_LOCK_FLAG} --all-targets'
 
       - name: Tests
         run: bash -c 'cargo test ${CARGO_LOCK_FLAG} --all-targets --verbose'
 
-      - name: Docs
+      - name: Docs (non-feature branches)
+        if: ${{ !startsWith(github.ref_name, 'feature/') }}
         run: bash -c 'cargo doc --no-deps ${CARGO_LOCK_FLAG}'
 
       - name: Install llvm-tools & cargo-llvm-cov (Ubuntu only)
@@ -99,7 +100,17 @@ jobs:
       - name: Coverage Gate (Ubuntu only)
         if: runner.os == 'Linux'
         run: |
-          cargo run -q -p coverage_gate -- --lcov lcov.info --branch "${GITHUB_REF_NAME}" --verbose
+          set -e
+          OUTPUT=$(cargo run -q -p coverage_gate -- --lcov lcov.info --branch "${GITHUB_REF_NAME}" --verbose 2>&1) || FAILED=$?
+          echo "$OUTPUT"
+          printf "\n### Coverage Gate Report (branch: ${GITHUB_REF_NAME})\n\n" >> $GITHUB_STEP_SUMMARY
+          echo '\n```' >> $GITHUB_STEP_SUMMARY
+          echo "$OUTPUT" >> $GITHUB_STEP_SUMMARY
+            echo '\n```' >> $GITHUB_STEP_SUMMARY
+          if [ -n "$FAILED" ]; then
+            echo "Coverage gate failed" >&2
+            exit $FAILED
+          fi
 
       - name: Upload binary artifact (Linux only)
         if: runner.os == 'Linux'
