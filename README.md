@@ -168,6 +168,28 @@ jobs:
 ## Contributing
 PRs with protocol findings, decoding tables, or additional safety checks are welcome. Please keep writes minimal and well‑logged.
 
+### Pre-commit Hooks
+
+This repo provides an optional Git pre-commit hook that enforces formatting, clippy (no warnings), and fast tests before allowing a commit.
+
+Enable it locally:
+```
+git config core.hooksPath .githooks
+chmod +x .githooks/pre-commit
+```
+
+Skip for an emergency commit (not recommended):
+```
+SKIP_PRECOMMIT=1 git commit -m "wip: hotfix"
+```
+
+The hook runs:
+1. cargo fmt -- --check
+2. cargo clippy --workspace --all-targets -D warnings
+3. cargo test --workspace --lib (fast subset)
+
+If formatting fails, run `cargo fmt` and re-stage. For a full test matrix use the CI workflows or run `cargo test --all` manually.
+
 ## License
 MIT © 2025
 

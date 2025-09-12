@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# aiocortex pre-commit hook
+# Ensures rustfmt & clippy & tests (fast subset) pass before committing.
+# Skip with SKIP_PRECOMMIT=1 environment variable.
+
+if [ "${SKIP_PRECOMMIT}" = "1" ]; then
+  echo "[pre-commit] Skipped via SKIP_PRECOMMIT=1" >&2
+  exit 0
+fi
+
+set -euo pipefail
+
+echo "[pre-commit] Running cargo fmt check..."
+if ! cargo fmt -- --check; then
+  echo "[pre-commit] Formatting issues detected. Run 'cargo fmt' to fix." >&2
+  exit 1
+fi
+
+echo "[pre-commit] Running clippy (workspace, no-deps)..."
+if ! cargo clippy --workspace --all-targets -- -D warnings; then
+  echo "[pre-commit] Clippy failed." >&2
+  exit 1
+fi
+
+echo "[pre-commit] Running fast tests..."
+if ! cargo test --workspace --lib --quiet; then
+  echo "[pre-commit] Tests failed." >&2
+  exit 1
+fi
+
+echo "[pre-commit] OK"
