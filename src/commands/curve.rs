@@ -131,11 +131,7 @@ fn apply_curve<O: CurveOps>(ops: &O, channel: u8, sensor: u8, points: &[(u16, u1
     }
     modes[channel as usize + 1] = 0x02;
     debug!("writing modes slice for curve: {:02X?}", modes);
-    ops.write_data(
-        CC_MODE_HW_SPEED_MODE,
-        CC_DATA_TYPE_HW_SPEED_MODE,
-        &modes,
-    )?;
+    ops.write_data(CC_MODE_HW_SPEED_MODE, CC_DATA_TYPE_HW_SPEED_MODE, &modes)?;
     let mut curve = ops
         .read_data(CC_MODE_HW_CURVE_PERCENT, CC_DATA_TYPE_HW_CURVE_PERCENT)
         .unwrap_or_default();
@@ -254,7 +250,9 @@ mod tests {
     }
 
     impl CurveOps for FakeCurveOps {
-        fn send_command(&self, _cmd: &[u8], _data: &[u8]) -> Result<Vec<u8>> { Ok(vec![]) }
+        fn send_command(&self, _cmd: &[u8], _data: &[u8]) -> Result<Vec<u8>> {
+            Ok(vec![])
+        }
         fn read_data(&self, mode: &[u8], _data_type: &[u8]) -> Result<Vec<u8>> {
             if mode == CC_MODE_HW_SPEED_MODE {
                 return Ok(self
@@ -264,10 +262,14 @@ mod tests {
                     .unwrap_or_else(|| vec![7, 0, 0, 0, 0, 0, 0, 0]));
             }
             if mode == CC_MODE_HW_CURVE_PERCENT {
-                if let Some(c) = self.curve_table_read.borrow().clone() { return Ok(c); }
+                if let Some(c) = self.curve_table_read.borrow().clone() {
+                    return Ok(c);
+                }
                 // Synthesize minimal valid table: count=7, each block sensor=0,count=2,(temp=200,duty=0)(temp=210,duty=0)
                 let mut tbl = vec![7u8];
-                for _ in 0..7 { tbl.extend_from_slice(&[0,2,200,0,0,0,210,0,0,0]); }
+                for _ in 0..7 {
+                    tbl.extend_from_slice(&[0, 2, 200, 0, 0, 0, 210, 0, 0, 0]);
+                }
                 return Ok(tbl);
             }
             Ok(Vec::new())
@@ -285,9 +287,9 @@ mod tests {
     #[test]
     fn apply_curve_writes_mode_and_curve_new_table() {
         let fake = FakeCurveOps::default();
-    // Provide empty curve table so code generates fallback blocks
-    // (curve.is_empty() branch) by leaving curve_table_read None.
-    let pts = parse_curve_points("30:20 40:40 50:70").unwrap();
+        // Provide empty curve table so code generates fallback blocks
+        // (curve.is_empty() branch) by leaving curve_table_read None.
+        let pts = parse_curve_points("30:20 40:40 50:70").unwrap();
         apply_curve(&fake, 2, 1, &pts).unwrap();
         let modes = fake.modes_written.borrow().clone().expect("modes written");
         assert_eq!(modes[0], 7);
@@ -320,7 +322,9 @@ mod tests {
         let fake = FakeCurveOps::default();
         // Provide existing curve table: count=7, each block minimal 2 points placeholder (sensor=0,count=2, temp=20,duty=0, temp=30,duty=0)
         let mut existing = vec![7u8];
-        for _ in 0..7 { existing.extend_from_slice(&[0,2,200,0,0,0,210,0,0,0]); }
+        for _ in 0..7 {
+            existing.extend_from_slice(&[0, 2, 200, 0, 0, 0, 210, 0, 0, 0]);
+        }
         *fake.curve_table_read.borrow_mut() = Some(existing);
         let pts = parse_curve_points("25:10 35:50").unwrap();
         apply_curve(&fake, 5, 0, &pts).unwrap();
